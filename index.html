@@ -542,6 +542,7 @@ var A = {
 var app = document.getElementById("app");
 var head = document.getElementById("head");
 var banner = document.getElementById("headerBanner");
+var alwaysCta = document.getElementById("alwaysCta");
 
 var view = document.getElementById("view");
 var strip = document.getElementById("strip");
@@ -1018,6 +1019,12 @@ function showEnd(){
 
   end.classList.add("on");
 
+  if(alwaysCta){
+
+    alwaysCta.style.display = "none";
+
+  }
+
 }
 
 /* RENDER */
@@ -1262,6 +1269,12 @@ function init(){
     function(){
 
       end.classList.remove("on");
+
+      if(alwaysCta){
+
+        alwaysCta.style.display = "";
+
+      }
 
       y = 0;
       panelStep = 0;
