@@ -1,7 +1,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Honeytoon_154_V1</title>
@@ -412,6 +412,13 @@ html,body{
   cursor:pointer;
   padding:6px;
 }
+
+/* Persistent store CTA */
+#alwaysCta{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:25;border:0;border-radius:999px;background:#FCD02C;color:#1C1B1F;font:900 17px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:12px 32px;box-shadow:0 4px 18px #0008;white-space:nowrap;cursor:pointer;}
+#alwaysCta{background:transparent;padding:0;border-radius:0;box-shadow:none;line-height:0;}
+#alwaysCta img{display:block;width:auto;height:58px;max-width:80vw;object-fit:contain;}
+#alwaysCta:focus-visible{outline:3px solid white;outline-offset:3px;}
+#app:has(#end.on) #alwaysCta{display:none;}
 </style>
 </head>
 
@@ -449,7 +456,8 @@ html,body{
 
   <!-- FINAL SCREEN -->
 
-  <div id="end">
+  <button id="alwaysCta" type="button" aria-label="Read Now"><img id="alwaysCtaImg" alt="Read Now"></button>
+    <div id="end">
 
     <!-- HONEYTOON LOGO -->
     <img
@@ -559,6 +567,8 @@ var startY = 0;
 var startScrollY = 0;
 
 var endSwipeAccum = 0;
+var panelStep = 0;
+var swipeDelta = 0;
 var hintTimer = null;
 var previewFrame = null;
 var previewStartedAt = null;
@@ -712,6 +722,11 @@ function applyAssets(){
 
   }
 
+  /* PERSISTENT CTA IMAGE */
+  if(A.ctaImg){
+    document.getElementById("alwaysCtaImg").src = A.ctaImg;
+  }
+
   /* COMIC PANELS */
 
   panelsContainer.innerHTML = "";
@@ -831,6 +846,26 @@ function checkOrientation(){
     ? Math.min(window.innerWidth, window.innerHeight * 9 / 16) + "px"
     : "100%";
 
+}
+
+/* ONE PANEL PER SWIPE */
+function panelStops(){
+  var nodes = panelsContainer.children;
+  var stops = [];
+  for(var i=0;i<nodes.length;i++){
+    stops.push(Math.min(maxY, Math.max(0, nodes[i].offsetTop - panelsContainer.offsetTop)));
+  }
+  return stops;
+}
+function advancePanel(direction){
+  if(end.classList.contains("on")) return;
+  var stops = panelStops();
+  if(!stops.length) return;
+  if(direction > 0 && panelStep >= stops.length - 1){ showEnd(); return; }
+  panelStep = Math.max(0, Math.min(stops.length - 1, panelStep + direction));
+  y = stops[panelStep];
+  render();
+  resetHint();
 }
 
 /* SCROLL LIMIT */
@@ -1019,6 +1054,7 @@ function onDown(e){
     : e.clientY;
 
   startScrollY = y;
+  swipeDelta = 0;
 
   resetHint();
 
@@ -1042,41 +1078,8 @@ function onMove(e){
 
   }
 
-  var rawY = startScrollY + diff;
-
-  if(maxY > 0 && rawY >= maxY){
-
-    y = maxY;
-
-    endSwipeAccum = Math.max(
-      0,
-      rawY - maxY
-    );
-
-    render();
-
-    if(endSwipeAccum >= END_SWIPE_THRESHOLD){
-
-      dragging = false;
-
-      strip.classList.remove("drag");
-
-      showEnd();
-
-    }
-
-    return;
-
-  }
-
-  endSwipeAccum = 0;
-
-  y = Math.max(
-    0,
-    Math.min(maxY, rawY)
-  );
-
-  render();
+  swipeDelta = diff;
+  // Hold the current panel until the gesture finishes.
 
 }
 
@@ -1091,7 +1094,7 @@ function onUp(){
   endSwipeAccum = 0;
 
   strip.classList.remove("drag");
-
+  if(Math.abs(swipeDelta) >= 35){ advancePanel(swipeDelta > 0 ? 1 : -1); }
   resetHint();
 
 }
@@ -1228,40 +1231,22 @@ function init(){
 
   /* DESKTOP WHEEL */
 
+  var wheelSum = 0;
+  var wheelLast = 0;
   view.addEventListener("wheel", function(e){
-
-    if(end.classList.contains("on")) return;
-
-    var delta = e.deltaY * 0.9;
-
-    if(maxY > 0 && y >= maxY - 2 && delta > 0){
-
-      endSwipeAccum += delta;
-
-      if(endSwipeAccum >= END_SWIPE_THRESHOLD){
-
-        endSwipeAccum = 0;
-
-        showEnd();
-
-      }
-
-      return;
-
+    e.preventDefault();
+    var now = Date.now();
+    if(now - wheelLast > 400) wheelSum = 0;
+    wheelLast = now;
+    wheelSum += e.deltaY;
+    if(Math.abs(wheelSum) >= 55){
+      advancePanel(wheelSum > 0 ? 1 : -1);
+      wheelSum = 0;
+      wheelLast = now + 450;
     }
+  }, {passive:false});
 
-    endSwipeAccum = 0;
-
-    y = Math.max(
-      0,
-      Math.min(maxY, y + delta)
-    );
-
-    render();
-
-    resetHint();
-
-  }, {passive:true});
+  document.getElementById("alwaysCta").addEventListener("click", openStore);
 
   /* CTA BUTTONS */
 
@@ -1279,6 +1264,7 @@ function init(){
       end.classList.remove("on");
 
       y = 0;
+      panelStep = 0;
 
       endSwipeAccum = 0;
 
