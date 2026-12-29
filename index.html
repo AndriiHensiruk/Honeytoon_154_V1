@@ -140,7 +140,7 @@ html,body{
   width:100%;
   padding-top:var(--head-h);
   will-change:transform;
-  transition:transform .14s cubic-bezier(.22,1,.36,1);
+  transition:transform .48s cubic-bezier(.22,1,.36,1);
 }
 
 #strip.drag{
@@ -869,6 +869,27 @@ function advancePanel(direction){
   resetHint();
 }
 
+function snapToNearestPanel(){
+  var stops = panelStops();
+  if(!stops.length) return;
+
+  var nearestIndex = 0;
+  var nearestDistance = Infinity;
+
+  for(var i=0;i<stops.length;i++){
+    var distance = Math.abs(stops[i] - y);
+    if(distance < nearestDistance){
+      nearestDistance = distance;
+      nearestIndex = i;
+    }
+  }
+
+  panelStep = nearestIndex;
+  y = stops[nearestIndex];
+  render();
+  resetHint();
+}
+
 /* SCROLL LIMIT */
 
 function updateMaxY(){
@@ -1034,6 +1055,20 @@ function render(){
   strip.style.transform =
     "translate3d(0," + (-y) + "px,0)";
 
+  var stops = panelStops();
+
+  if(alwaysCta){
+
+    var atLockedPanel = stops.length > 0 &&
+      y >= stops[stops.length - 1] - 1;
+
+    var atEndCard = end.classList.contains("on");
+
+    alwaysCta.style.display =
+      atLockedPanel || atEndCard ? "none" : "";
+
+  }
+
   var pct = maxY > 0
     ? Math.min(100, Math.max(0, (y / maxY) * 100))
     : 0;
@@ -1086,7 +1121,8 @@ function onMove(e){
   }
 
   swipeDelta = diff;
-  // Hold the current panel until the gesture finishes.
+  y = Math.max(0, Math.min(maxY, startScrollY + diff));
+  render();
 
 }
 
@@ -1101,8 +1137,11 @@ function onUp(){
   endSwipeAccum = 0;
 
   strip.classList.remove("drag");
-  if(Math.abs(swipeDelta) >= 35){ advancePanel(swipeDelta > 0 ? 1 : -1); }
-  resetHint();
+  if(Math.abs(swipeDelta) >= 35){
+    advancePanel(swipeDelta > 0 ? 1 : -1);
+  }else{
+    snapToNearestPanel();
+  }
 
 }
 
